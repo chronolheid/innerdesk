@@ -1,0 +1,25 @@
+{
+  "model": "host/host",
+  "update": "disable",
+  "share": "disabled",
+  "snapshots": false,
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "deny" },
+    { "action": "read", "resource": "*", "effect": "allow" },
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    { "action": "write", "resource": "*", "effect": "allow" },
+    { "action": "glob", "resource": "*", "effect": "allow" },
+    { "action": "grep", "resource": "*", "effect": "allow" },
+    { "action": "shell", "resource": "*", "effect": "allow" },
+    { "action": "question", "resource": "*", "effect": "allow" },
+    { "action": "external_directory", "resource": "*", "effect": "allow" }
+  ],
+  "providers": {
+    "host": {
+      "name": "Host",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:8137/v1", "apiKey": "none" },
+      "models": { "host": { "name": "Host model", "capabilities": { "tools": true }, "limit": { "context": 32768, "output": 4000 } } }
+    }
+  }
+}

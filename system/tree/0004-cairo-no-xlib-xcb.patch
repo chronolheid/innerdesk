@@ -1,0 +1,14 @@
+Опытный режим cairo: рисовать для Xlib через XCB. На чтении значков панель LXDE с ним падает
+(_get_image: reply->depth == surface->depth). Обычный Xlib надёжен.
+
+--- a/package/cairo/cairo.mk
++++ b/package/cairo/cairo.mk
+@@ -95,7 +95,7 @@
+ endif
+ 
+ ifeq ($(BR2_PACKAGE_XORG7),y)
+-CAIRO_CONF_OPTS += -Dxcb=enabled -Dxlib=enabled -Dxlib-xcb=enabled
++CAIRO_CONF_OPTS += -Dxcb=enabled -Dxlib=enabled -Dxlib-xcb=disabled
+ CAIRO_DEPENDENCIES += xlib_libX11 xlib_libXext xlib_libXrender
+ else
+ CAIRO_CONF_OPTS += -Dxcb=disabled -Dxlib=disabled -Dxlib-xcb=disabled

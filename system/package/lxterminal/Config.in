@@ -1,0 +1,3 @@
+config BR2_PACKAGE_LXTERMINAL
+	bool "lxterminal"
+	select BR2_PACKAGE_VTE

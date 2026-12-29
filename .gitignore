@@ -1,0 +1,6 @@
+bin/
+obj/
+!/guest/bin/
+/out/
+/bridge/target/
+__pycache__/

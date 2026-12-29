@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=opencode
+Comment=Coding agent
+Comment[ru]=Агент для кода
+Icon=utilities-terminal
+Exec=lxterminal --title=opencode -e opencode
+TryExec=/usr/bin/opencode
+Categories=Utility;

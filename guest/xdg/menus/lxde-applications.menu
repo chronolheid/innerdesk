@@ -1,0 +1,11 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu>
+  <Name>Applications</Name>
+  <DefaultAppDirs/>
+  <AppDir>/opt/innerdesk/share/applications</AppDir>
+  <AppDir>/data/home/player/.local/share/applications</AppDir>
+  <DefaultDirectoryDirs/>
+  <DirectoryDir>/opt/innerdesk/share/desktop-directories</DirectoryDir>
+  <Menu><Name>Accessories</Name><Directory>innerdesk-tools.directory</Directory><Include><Or><Category>Utility</Category><Category>Graphics</Category></Or></Include></Menu>
+  <Menu><Name>System</Name><Directory>innerdesk-system.directory</Directory><Include><Or><Category>System</Category><Category>Settings</Category></Or></Include><Exclude><Category>Utility</Category></Exclude></Menu>
+</Menu>

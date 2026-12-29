@@ -1,0 +1,42 @@
+meson ставит LD_LIBRARY_PATH на библиотеки гостя. Python и qemu сборочной системы той же
+архитектуры подхватывали их и падали. Путь нужен только программе гостя внутри qemu.
+
+--- a/package/gobject-introspection/g-ir-scanner.in
++++ b/package/gobject-introspection/g-ir-scanner.in
+@@ -15,5 +15,8 @@
+ 
+ export GI_SCANNER_DISABLE_CACHE=1
+ 
++export GIR_EXTRA_LIBS_PATH="${GIR_EXTRA_LIBS_PATH}${LD_LIBRARY_PATH:+${GIR_EXTRA_LIBS_PATH:+:}${LD_LIBRARY_PATH}}"
++unset LD_LIBRARY_PATH
++
+ "${HOST_DIR}"/bin/g-ir-scanner \
+     --lib-dirs-envvar=GIR_EXTRA_LIBS_PATH \
+     --use-binary-wrapper="$(dirname "$0")"/g-ir-scanner-qemuwrapper \
+--- a/package/gobject-introspection/g-ir-scanner-qemuwrapper.in
++++ b/package/gobject-introspection/g-ir-scanner-qemuwrapper.in
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env sh
+ 
+-GOI_LIBRARY_PATH="${GIR_EXTRA_LIBS_PATH:+${GIR_EXTRA_LIBS_PATH}:}.libs:$(dirname "$0")/../lib:$(dirname "$0")/../../lib"
++GOI_LIBRARY_PATH="${GIR_EXTRA_LIBS_PATH:+${GIR_EXTRA_LIBS_PATH}:}${LD_LIBRARY_PATH:+${LD_LIBRARY_PATH}:}.libs:$(dirname "$0")/../lib:$(dirname "$0")/../../lib"
++unset LD_LIBRARY_PATH
+ 
+ # Pass -r to qemu-user as to trick glibc into not erroring out if the host kernel
+ # is older than the target kernel.
+--- a/package/libglib2/libglib2-qemu-wrapper.in
++++ b/package/libglib2/libglib2-qemu-wrapper.in
+@@ -1,9 +1,12 @@
+ #!/usr/bin/env sh
+ 
++GUEST_LIBRARY_PATH="${LD_LIBRARY_PATH:+${LD_LIBRARY_PATH}:}${STAGING_DIR}/lib:${STAGING_DIR}/usr/lib/"
++unset LD_LIBRARY_PATH
++
+ # Pass -r to qemu-user as to trick glibc into not erroring out if the host kernel
+ # is older than the target kernel.
+ exec @QEMU_USER@ -r @TOOLCHAIN_HEADERS_VERSION@ \
+     @QEMU_USERMODE_ARGS@ \
+    -L "${STAGING_DIR}/" \
+-   -E LD_LIBRARY_PATH="${STAGING_DIR}/lib:${STAGING_DIR}/usr/lib/" \
++   -E LD_LIBRARY_PATH="${GUEST_LIBRARY_PATH}" \
+    "$@"

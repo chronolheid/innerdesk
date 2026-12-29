@@ -1,0 +1,3 @@
+config BR2_PACKAGE_GPICVIEW
+	bool "gpicview"
+	select BR2_PACKAGE_JPEG

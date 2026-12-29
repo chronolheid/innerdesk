@@ -1,0 +1,22 @@
+Buildroot собирает PyGObject без cairo, а окна игры рисуют карту и холст через него.
+
+--- a/package/python-gobject/python-gobject.mk
++++ b/package/python-gobject/python-gobject.mk
+@@ -15,10 +15,11 @@
+ 	gobject-introspection \
+ 	host-pkgconf \
+ 	libglib2 \
++	python-pycairo \
+ 	python3
+ 
+ PYTHON_GOBJECT_CONF_OPTS += \
+-	-Dpycairo=disabled \
++	-Dpycairo=enabled \
+ 	-Dtests=false
+ 
+ # A sysconfigdata_name must be manually specified or the resulting .so
+--- a/package/python-pycairo/python-pycairo.mk
++++ b/package/python-pycairo/python-pycairo.mk
+@@ -8,1 +8,2 @@
+ PYTHON_PYCAIRO_DEPENDENCIES = cairo
++PYTHON_PYCAIRO_INSTALL_STAGING = YES

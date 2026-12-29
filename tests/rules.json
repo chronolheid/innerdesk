@@ -1,0 +1,7 @@
+{
+  "memory": 768,
+  "cores": 2,
+  "cpu": "EPYC-Rome",
+  "ops": { "app.hello": { "args": ["text:80"], "needs": 1, "rate": 5 } },
+  "events": ["tick"]
+}

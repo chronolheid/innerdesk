@@ -1,0 +1,11 @@
+{
+  "ops": {
+    "hello": { "rate": 1, "burst": 5 },
+    "boot.look": { "rate": 1, "burst": 5 },
+    "boot.shown": { "rate": 1, "burst": 5 },
+    "boot.login": { "args": ["text:40"], "needs": 1, "rate": 1, "burst": 3 },
+    "stage.focus": { "args": ["bool"], "needs": 1 },
+    "stage.place": { "args": ["text:20", "int", "int", "int", "int"], "needs": 1, "rate": 60, "burst": 200 }
+  },
+  "events": ["boot", "stage", "screen", "halt"]
+}

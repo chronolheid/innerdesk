@@ -1,0 +1,26 @@
+#!/bin/sh
+# Собирает диски и запускает службу игры. Упала служба: init поднимет её снова.
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+exec >/dev/ttyS0 2>&1 </dev/null
+if ! grep -q ' /opt/innerdesk ' /proc/mounts; then
+    # Программы игры приходят обычным tar: его собирает и Windows. Распаковали и закрыли на запись.
+    mount -t tmpfs -o nosuid,nodev,size=64m,mode=755 tmpfs /opt/innerdesk
+    tar xf /dev/vdb -C /opt/innerdesk
+    chown -R 0:0 /opt/innerdesk; chmod -R u=rwX,go=rX /opt/innerdesk; chmod 755 /opt/innerdesk/bin/*
+    python3 -I -m compileall -q -j 0 /opt/innerdesk/python
+    mount -o remount,ro /opt/innerdesk
+fi
+if ! grep -q ' /data ' /proc/mounts; then
+    # Чистый диск размечаем один раз. На диске что-то есть: только чиним, стирать чужое нельзя.
+    if [ -z "$(dd if=/dev/vdc bs=4096 count=1 2>/dev/null | tr -d '\000' | head -c1)" ]; then mkfs.ext4 -q -m 0 -L innerdesk /dev/vdc; else e2fsck -p /dev/vdc >/dev/null; fi
+    if mount -t ext4 -o nosuid,nodev,noatime /dev/vdc /data; then
+        mkdir -p /data/home/player && chown 1000:1000 /data/home/player && chmod 700 /data/home/player
+        mount --bind /data/home /home
+    else
+        echo "диск игрока не открылся: файлы этого запуска не сохранятся"
+        mount -t tmpfs -o nosuid,nodev,size=256m tmpfs /data; mkdir -p /data/home/player; chown 1000:1000 /data/home/player; mount --bind /data/home /home
+    fi
+fi
+echo 2 > /proc/sys/kernel/yama/ptrace_scope
+echo 2 > /proc/sys/kernel/kptr_restrict
+exec python3 -I /opt/innerdesk/python/service.py

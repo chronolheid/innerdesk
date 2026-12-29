@@ -1,0 +1,3 @@
+config BR2_PACKAGE_LXDE_ICON_THEME
+	bool "lxde-icon-theme"
+	select BR2_PACKAGE_HICOLOR_ICON_THEME

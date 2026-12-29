@@ -1,0 +1,15 @@
+Привязки для Vala не собираются новым компилятором, а игре они не нужны.
+
+--- a/package/vte/vte.mk
++++ b/package/vte/vte.mk
+@@ -23,8 +23,8 @@
+ endif
+ 
+ ifeq ($(BR2_PACKAGE_GOBJECT_INTROSPECTION),y)
+-VTE_CONF_OPTS += -Dgir=true -Dvapi=true
+-VTE_DEPENDENCIES += host-vala gobject-introspection
++VTE_CONF_OPTS += -Dgir=true -Dvapi=false
++VTE_DEPENDENCIES += gobject-introspection
+ else
+ VTE_CONF_OPTS += -Dgir=false -Dvapi=false
+ endif

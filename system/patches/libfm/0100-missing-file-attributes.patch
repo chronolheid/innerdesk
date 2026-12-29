@@ -1,0 +1,27 @@
+Меню и другие виртуальные папки не сообщают часть сведений о файле. Новый GLib на каждый такой
+вопрос пишет ошибку в журнал. Недостающее отвечаем сами: ссылки нет, размер 0. Маску снимаем,
+иначе GLib молча отбросит то, чего в ней нет.
+
+--- a/src/base/fm-file-info.c
++++ b/src/base/fm-file-info.c
+@@ -558,6 +558,20 @@
+ 
+     g_return_if_fail(fi->path);
+ 
++    g_file_info_unset_attribute_mask(inf);
++    if (!g_file_info_has_attribute(inf, G_FILE_ATTRIBUTE_STANDARD_EDIT_NAME))
++        g_file_info_set_attribute_string(inf, G_FILE_ATTRIBUTE_STANDARD_EDIT_NAME, g_file_info_get_display_name(inf) ? g_file_info_get_display_name(inf) : "");
++    if (!g_file_info_has_attribute(inf, G_FILE_ATTRIBUTE_STANDARD_SIZE))
++        g_file_info_set_size(inf, 0);
++    if (!g_file_info_has_attribute(inf, G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK))
++        g_file_info_set_is_symlink(inf, FALSE);
++    if (!g_file_info_has_attribute(inf, G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN))
++        g_file_info_set_is_hidden(inf, FALSE);
++    if (!g_file_info_has_attribute(inf, G_FILE_ATTRIBUTE_STANDARD_IS_BACKUP))
++        g_file_info_set_attribute_boolean(inf, G_FILE_ATTRIBUTE_STANDARD_IS_BACKUP, FALSE);
++    if (!g_file_info_has_attribute(inf, G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE))
++        g_file_info_set_content_type(inf, g_file_info_get_file_type(inf) == G_FILE_TYPE_DIRECTORY ? "inode/directory" : "application/octet-stream");
++
+     tmp = g_file_info_get_edit_name(inf);
+     if (!tmp || strcmp(tmp, "/") == 0)
+         tmp = g_file_info_get_display_name(inf);

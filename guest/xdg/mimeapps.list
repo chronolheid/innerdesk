@@ -1,0 +1,6 @@
+[Default Applications]
+text/plain=l3afpad.desktop
+text/x-python=l3afpad.desktop
+text/x-python3=l3afpad.desktop
+image/png=gpicview.desktop
+inode/directory=pcmanfm.desktop

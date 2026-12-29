@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\host\InnerDesk.csproj" />
+  </ItemGroup>
+</Project>

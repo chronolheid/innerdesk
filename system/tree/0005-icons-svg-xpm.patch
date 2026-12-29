@@ -1,0 +1,42 @@
+Значки GTK нарисованы в SVG, запасные значки LXDE в XPM: без загрузчиков GTK жалуется в журнал.
+
+--- a/package/librsvg/librsvg.mk
++++ b/package/librsvg/librsvg.mk
+@@ -12,7 +12,14 @@
+ LIBRSVG_CONF_ENV = \
+ 	LIBS=$(TARGET_NLS_LIBS) \
+ 	RUST_TARGET=$(RUSTC_TARGET_NAME)
+-LIBRSVG_CONF_OPTS = --disable-pixbuf-loader --disable-tools
++LIBRSVG_CONF_OPTS = --enable-pixbuf-loader --disable-tools
++# pkg-config приписывает к этим путям папку сборки, а при установке нужны пути гостя.
++LIBRSVG_LOADER_PATHS = \
++	gdk_pixbuf_binarydir=/usr/lib/gdk-pixbuf-2.0/2.10.0 \
++	gdk_pixbuf_moduledir=/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders \
++	gdk_pixbuf_cache_file=/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache
++LIBRSVG_INSTALL_STAGING_OPTS = DESTDIR=$(STAGING_DIR) $(LIBRSVG_LOADER_PATHS) install
++LIBRSVG_INSTALL_TARGET_OPTS = DESTDIR=$(TARGET_DIR) $(LIBRSVG_LOADER_PATHS) install
+ HOST_LIBRSVG_CONF_OPTS = --enable-introspection=no
+ LIBRSVG_DEPENDENCIES = cairo host-gdk-pixbuf gdk-pixbuf host-rustc libglib2 libxml2 pango \
+ 	$(TARGET_NLS_DEPENDENCIES)
+--- a/package/gdk-pixbuf/gdk-pixbuf.mk
++++ b/package/gdk-pixbuf/gdk-pixbuf.mk
+@@ -18,18 +18,20 @@
+ HOST_GDK_PIXBUF_DEPENDENCIES = host-libpng host-pkgconf host-libglib2
+ 
+ GDK_PIXBUF_CONF_OPTS = \
+ 	-Dgio_sniffing=false \
+ 	-Dtests=false \
+ 	-Dinstalled_tests=false \
++	-Dothers=enabled \
+ 	-Dman=false
+ 
+ HOST_GDK_PIXBUF_CONF_OPTS = \
+ 	-Dgio_sniffing=false \
+ 	-Dtests=false \
+ 	-Dinstalled_tests=false \
+ 	-Dintrospection=disabled \
++	-Dothers=enabled \
+ 	-Drelocatable=true \
+ 	-Dman=false
+ 
+ ifeq ($(BR2_STATIC_LIBS),y)

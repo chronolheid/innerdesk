@@ -1,0 +1,15 @@
+У найденного файла папка поиска не всегда может назвать GFile: тогда здесь NULL.
+
+--- a/src/job/fm-dir-list-job.c
++++ b/src/job/fm-dir-list-job.c
+@@ -449,3 +449,3 @@
+                                          g_file_info_get_name(inf));
+-                if (g_file_info_get_file_type(inf) == G_FILE_TYPE_DIRECTORY)
++                if (child && g_file_info_get_file_type(inf) == G_FILE_TYPE_DIRECTORY)
+                     /* for dir: check if its FS is R/O and set attr. into inf */
+@@ -455,3 +455,4 @@
+                 fm_path_unref(dir);
+-                g_object_unref(child);
++                if (child)
++                    g_object_unref(child);
+                 fm_dir_list_job_add_found_file(job, fi);

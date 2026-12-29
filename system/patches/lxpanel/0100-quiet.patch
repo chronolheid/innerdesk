@@ -1,0 +1,24 @@
+Подсказка кнопки запуска всплывает у левого верхнего угла экрана, а не у панели: убираем её.
+Окно без старого значка X не ошибка: значок берётся из _NET_WM_ICON.
+
+--- a/plugins/launch-button.c
++++ b/plugins/launch-button.c
+@@ -66,7 +66,6 @@
+     image = lxpanel_image_new_for_fm_icon(self->panel, fm_file_info_get_icon(self->fi),
+                                           -1, NULL);
+     lxpanel_button_compose(GTK_WIDGET(self), image, NULL, NULL);
+-    gtk_widget_set_tooltip_text(GTK_WIDGET(self), fm_file_info_get_disp_name(self->fi));
+ }
+ 
+ 
+--- a/plugins/task-button.c
++++ b/plugins/task-button.c
+@@ -758,7 +758,7 @@
+ TRAP_POP:
+   gdk_flush();
+   if (gdk_error_trap_pop())
+-    g_warning("task button : X error");
++    g_debug("task button : X error");
+ 
+   return pixbuf;
+ }

@@ -1,0 +1,13 @@
+Прокрутка терминала лежит в /tmp, а он в памяти машины: на диск ничего не пишется, пугать нечем.
+
+--- a/src/vte.cc
++++ b/src/vte.cc
+@@ -7662,7 +7662,7 @@
+         }
+ #endif
+ 
+-#ifndef WITH_GNUTLS
++#if 0
+         std::string str{"\e[1m\e[31m"};
+         str.append(_("WARNING"));
+         str.append(":\e[39m ");

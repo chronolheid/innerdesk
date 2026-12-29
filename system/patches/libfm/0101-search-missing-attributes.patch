@@ -1,0 +1,31 @@
+Поиск программ для меню и панели спрашивает о файлах то, чего GLib не прочитал: отсюда ошибки в журнале.
+
+--- a/src/modules/vfs-search.c
++++ b/src/modules/vfs-search.c
+@@ -266,7 +266,7 @@
+                /* SF bug #969: very possibly we get multiple instances of the
+                   same file if we follow symlink to a directory
+                   FIXME: make it optional? */
+-               !g_file_info_get_is_symlink(file_info) &&
++               !g_file_info_get_attribute_boolean(file_info, G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK) &&
+                g_file_info_get_file_type(file_info) == G_FILE_TYPE_DIRECTORY)
+             {
+                 if(enu->show_hidden || !g_file_info_get_is_hidden(file_info))
+@@ -754,7 +754,7 @@
+     if(priv->content_pattern || priv->content_regex)
+     {
+         ret = FALSE;
+-        if(g_file_info_get_file_type(info) == G_FILE_TYPE_REGULAR && g_file_info_get_size(info) > 0)
++        if(g_file_info_get_file_type(info) == G_FILE_TYPE_REGULAR && g_file_info_get_attribute_uint64(info, G_FILE_ATTRIBUTE_STANDARD_SIZE) > 0)
+         {
+             GFile* file = g_file_get_child(parent, g_file_info_get_name(info));
+             /* NOTE: I disabled mmap-based search since this could cause
+@@ -829,7 +829,7 @@
+ 
+ static gboolean fm_search_job_match_size(FmVfsSearchEnumerator* priv, GFileInfo* info)
+ {
+-    guint64 size = g_file_info_get_size(info);
++    guint64 size = g_file_info_get_attribute_uint64(info, G_FILE_ATTRIBUTE_STANDARD_SIZE);
+     gboolean ret = TRUE;
+     if(priv->min_size > 0 && size < priv->min_size)
+         ret = FALSE;
