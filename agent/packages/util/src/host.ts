@@ -1,8 +1,10 @@
 export * as Host from "./host.js"
 
-// The program this copy is built into. OPENCODE_HOST names a folder with three optional files:
+// The program this copy is built into. OPENCODE_HOST names a folder with optional files:
 //   brand.json  name, logo, example prompts
 //   system.md   replaces the base system prompt; ${OPENCODE_TOOL_GUIDANCE} still works in it
+//   plan.md     replaces the instructions of Plan mode; ${PLAN_DIRECTORY} is where it may write
+//   loop.json   stops an agent that walks in circles, see core/src/session/host-loop.ts
 //   tools.json  tools of the host, each one a command: arguments as JSON on stdin, the answer on stdout
 // OPENCODE_INBOX names a file through which the host puts text into the prompt of an open window.
 // Without them this is plain opencode.
@@ -31,6 +33,22 @@ export interface Tool {
   readonly command: string[]
   /** Seconds. */
   readonly timeout?: number
+  /** Arguments forced in Plan mode, such as a dry run. */
+  readonly plan?: Record<string, unknown>
+}
+
+export interface Loop {
+  /** Tools that only look. The same call without a change in between is refused after `same` empty answers. */
+  readonly reads: string[]
+  readonly same: number
+  /** After this many calls in a row without anything new the model has to answer. */
+  readonly stale: number
+  /** Added to an answer that held nothing new. */
+  readonly again: string
+  /** Instead of a refused call. */
+  readonly refused: string
+  /** The last message before the forced answer. */
+  readonly finish: string
 }
 
 function read(name: string) {
@@ -55,5 +73,7 @@ function json<T>(name: string, empty: T): T {
 
 export const brand: Brand = { name: "OpenCode", short: "OC", ...json<Partial<Brand>>("brand.json", {}) }
 export const system = read("system.md")
+export const plan = read("plan.md")
+export const loop = json<Loop | undefined>("loop.json", undefined)
 export const tools = json<Tool[]>("tools.json", [])
 export const inbox = process.env.OPENCODE_INBOX

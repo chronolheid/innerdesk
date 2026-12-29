@@ -22,6 +22,8 @@ def main():
         if who and who.ready:
             # Память у моделей разная: opencode должен знать, когда сжимать разговор.
             model["name"], model["limit"] = who.name, {"context": who.context, "output": min(4000, who.context // 4)}
+            # Сам opencode бережёт 16 тысяч токенов: у модели на 32 тысячи пропадает половина памяти.
+            config.setdefault("compaction", {}).setdefault("buffer", min(4000, who.context // 4) + who.context // 10)
         else:
             print("Модель пока не запущена: включи её в настройках.", file=sys.stderr)
     except innerdesk.Error as e:

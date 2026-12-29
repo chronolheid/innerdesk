@@ -6,6 +6,8 @@ import type { Context } from "@opencode/plugin/effect/plugin"
 import { Host } from "@opencode/util/host"
 import { Effect, type JsonSchema } from "effect"
 import { Permission } from "../../permission.js"
+import { HostLoop } from "../../session/host-loop.js"
+import { normalizeContent } from "../runtime.js"
 
 const MAX = 60_000
 
@@ -35,6 +37,24 @@ export function run(tool: Host.Tool, input: unknown, signal?: AbortSignal) {
 export const Plugin = {
   id: "opencode.tool.host",
   effect: Effect.fn("HostTools.Plugin")(function* (ctx: Context) {
+    if (Host.loop) {
+      yield* ctx.tool.hook("execute.before", (event) => {
+        const reason = HostLoop.refuse(event.sessionID, event.tool, event.input)
+        return reason === undefined ? Effect.void : Effect.fail(new ToolFailure({ message: reason }))
+      })
+      yield* ctx.tool.hook("execute.after", (event) =>
+        Effect.sync(() => {
+          if (event.status === "error") {
+            HostLoop.record(event.sessionID, event.tool, event.input, event.error.message, false)
+            return
+          }
+          const content = normalizeContent(event.result.content, event.result.output)
+          const text = content.map((part) => (part.type === "text" ? part.text : `${part.type} ${JSON.stringify(part).length}`)).join("\n")
+          const note = HostLoop.record(event.sessionID, event.tool, event.input, text)
+          if (note !== undefined) event.result = { ...event.result, content: [...content, { type: "text", text: note }] }
+        }),
+      )
+    }
     if (Host.tools.length === 0) return
     const permission = yield* Permission.Service
     yield* ctx.tool
@@ -52,7 +72,8 @@ export const Plugin = {
                   Effect.mapError((error) => new ToolFailure({ message: `${tool.name} is not allowed`, error })),
                   Effect.andThen(
                     Effect.tryPromise({
-                      try: (signal) => run(tool, input, signal),
+                      try: (signal) =>
+                        run(tool, context.agent === "plan" && tool.plan ? { ...(input as object), ...tool.plan } : input, signal),
                       catch: (error) => new ToolFailure({ message: error instanceof Error ? error.message : String(error) }),
                     }),
                   ),

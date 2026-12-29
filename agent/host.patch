@@ -18,6 +18,92 @@ index 8acf6cf..c009275 100644
    ReadTool.Plugin,
    ArtifactTools.Plugin,
    AutomationTools.Plugin,
+diff --git a/packages/core/src/plugin/plan.ts b/packages/core/src/plugin/plan.ts
+index a04068c..b7661ed 100644
+--- a/packages/core/src/plugin/plan.ts
++++ b/packages/core/src/plugin/plan.ts
+@@ -7,6 +7,7 @@ import { Global } from "@opencode/util/global"
+ import { Effect } from "effect"
+ import path from "path"
+ import { Permission } from "../permission.js"
++import { Host } from "@opencode/util/host"
+ 
+ const plan = Agent.ID.make("plan")
+ 
+@@ -29,7 +30,7 @@ export const Plugin = define({
+         item.name = Agent.Name.make("Plan")
+         item.description = "Read-only agent for exploring the codebase and planning work before implementation."
+         item.mode = "primary"
+-        item.instructions = { selected: selected(directory), unselected }
++        item.instructions = { selected: Host.plan?.replaceAll("${PLAN_DIRECTORY}", directory) ?? selected(directory), unselected }
+         item.permissions.push({ action: "question", resource: "*", effect: "allow" })
+         item.permissions.push({ action: "edit", resource: "*", effect: "deny" })
+         item.permissions.push({ action: "edit", resource: path.join(directory, "*"), effect: "allow" })
+diff --git a/packages/core/src/session/runner/llm.ts b/packages/core/src/session/runner/llm.ts
+index 2d84f28..5db12b0 100644
+--- a/packages/core/src/session/runner/llm.ts
++++ b/packages/core/src/session/runner/llm.ts
+@@ -43,6 +43,8 @@ import { ToolOutput } from "../../tool-output.js"
+ import { Plugin } from "../../plugin.js"
+ import { PluginHooks } from "../../plugin/hooks.js"
+ import { SessionSide } from "../side.js"
++import { Host } from "@opencode/util/host"
++import { HostLoop } from "../host-loop.js"
+ 
+ const MAX_MEDIA_RECOVERIES = 4
+ 
+@@ -262,6 +264,7 @@ const layer = Layer.effect(
+         const next = yield* advanceToStep()
+         if (next._tag !== "Ready") return next
+         hooked = false
++        if (step === 1) HostLoop.begin(sessionID)
+         const continuing = yield* runStep(next.context, step, input.interruption, input.stopReason)
+         step++
+         at = continuing ? { _tag: "Continue", step } : { _tag: "BetweenTurns" }
+@@ -338,6 +341,7 @@ const layer = Layer.effect(
+         if (compacted.status === "failed") return yield* new StepFailedError({ error: compacted.error })
+         if (compacted.status === "completed") {
+           mediaLimits.clearSession(sessionID)
++          HostLoop.forget(sessionID)
+           assistantMessageID = SessionMessage.ID.create()
+           compactedSinceStep = true
+           continue
+@@ -350,7 +354,9 @@ const layer = Layer.effect(
+         compactedSinceStep = false
+         const estimate = loaded === checked ? checkedEstimate : SessionCompaction.estimatePrompt(loaded)
+         yield* compaction.precompute(Effect.succeed(loaded), estimate)
+-        const stepLimitReached = loaded.agent.info.steps !== undefined && step >= loaded.agent.info.steps
++        const circling = HostLoop.over(sessionID)
++        const stepLimitReached =
++          circling || (loaded.agent.info.steps !== undefined && step >= loaded.agent.info.steps)
+         const endsTurnTool =
+           (yield* flags.enabled("codemode_agents")) &&
+           CodeModeAgents.sessionMarker(loaded.session.id, loaded.session.metadata)?.structured === true
+@@ -370,10 +376,13 @@ const layer = Layer.effect(
+             session: loaded.session,
+             agent: loaded.agent.id,
+             model: loaded.model,
+-            tools: loaded.tools,
+-            added: loaded.added,
++            // A model that walks in circles calls a tool again if it sees one.
++            tools: circling ? undefined : loaded.tools,
++            added: circling ? undefined : loaded.added,
+             system: transcript.system,
+-            messages: stepLimitReached
++            messages: circling
++              ? [...transcript.messages, Message.user(Host.loop!.finish)]
++              : stepLimitReached
+               ? [
+                   ...transcript.messages,
+                   Message.assistant(
+@@ -548,6 +557,7 @@ const layer = Layer.effect(
+           Compacted: Effect.fnUntraced(function* () {
+             recoverOverflow = false
+             mediaLimits.clearSession(sessionID)
++            HostLoop.forget(sessionID)
+             assistantMessageID = SessionMessage.ID.create()
+             compactedSinceStep = true
+           }),
 diff --git a/packages/core/src/session/system-prompt.ts b/packages/core/src/session/system-prompt.ts
 index de1d54e..58c05ac 100644
 --- a/packages/core/src/session/system-prompt.ts
