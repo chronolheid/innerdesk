@@ -27,4 +27,11 @@ make BR2_EXTERNAL="$HERE" O="$WORK/out" innerdesk_defconfig
 make O="$WORK/out" -j"$(nproc)"
 cp "$WORK/out/images/bzImage" "$WORK/out/images/rootfs.squashfs" "$OUT/"
 # Исходники и лицензии: их обязаны получить все, кто получит образ.
-[ "${LEGAL:-0}" = 0 ] || make O="$WORK/out" legal-info
+# legal: тексты и список программ, едут вместе с образом. sources.tar: исходники, их раздают рядом.
+if [ "${LEGAL:-0}" != 0 ]; then
+    make O="$WORK/out" source
+    make O="$WORK/out" legal-info
+    mkdir -p "$OUT/legal"
+    cp -r "$WORK/out/legal-info/"{licenses,manifest.csv} "$OUT/legal/"
+    tar cf "$OUT/sources.tar" -C "$WORK/out" --exclude=host-sources legal-info
+fi
