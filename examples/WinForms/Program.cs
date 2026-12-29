@@ -59,7 +59,7 @@ sealed class Demo : Form
         var b = MouseButtons;
         if (_picture is { } s && ContainsFocus) _stage.Mouse(p.X, p.Y, (b.HasFlag(MouseButtons.Left) ? 1 : 0) | (b.HasFlag(MouseButtons.Middle) ? 2 : 0) | (b.HasFlag(MouseButtons.Right) ? 4 : 0), 0, s.Clear);
         Invalidate();
-        if (_shot is not null && _clock.Elapsed.TotalSeconds > _shotAt) { using var all = new Bitmap(ClientSize.Width, ClientSize.Height); DrawToBitmap(all, ClientRectangle); all.Save(_shot, ImageFormat.Png); Close(); }
+        if (_shot is not null && _clock.Elapsed.TotalSeconds > _shotAt) { using var all = new Bitmap(Width, Height); DrawToBitmap(all, new(0, 0, Width, Height)); all.Save(_shot, ImageFormat.Png); Close(); }
     }
 
     protected override void WndProc(ref Message m)
