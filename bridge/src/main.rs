@@ -109,9 +109,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     door.listen(1)?;
 
     let mut vm = machine::Machine::start(&config, &need("--qemu")?, &need("--image")?, &need("--data")?, &run)?;
-    let guest = machine::wait(&mut vm, &path("guest.sock"))?;
-    let qmp = connect(&path("qmp.sock"))?;
-    let serial = connect(&path("serial.sock"))?;
+    let guest = machine::wait(&path("guest.sock"), || vm.over())?;
+    let qmp = machine::wait(&path("qmp.sock"), || vm.over())?;
+    let serial = machine::wait(&path("serial.sock"), || vm.over())?;
     let log = std::fs::File::create(path("linux.log"))?;
     std::thread::spawn(move || keep(&serial, log, MAX_LOG));
     say("машина запущена");
@@ -205,6 +205,21 @@ mod tests {
         let mut got = vec![];
         keep(&vec![7u8; 50_000][..], &mut got, 10_000);
         assert_eq!(got.len(), 10_000);
+    }
+
+    /// Сокет уже есть, но его ещё не слушают: Windows отвечает отказом 10061. Это не поломка, надо подождать.
+    #[test]
+    fn slow_socket_is_waited_for() {
+        let file = std::env::temp_dir().join(format!("innerdesk-{}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let late = Socket::new(Domain::UNIX, Type::STREAM, None).unwrap();
+        late.bind(&SockAddr::unix(&file).unwrap()).unwrap();
+        assert!(connect(&file).is_err());
+        let t = std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(300)); late.listen(1).unwrap(); late.accept().is_ok() });
+        assert!(machine::wait(&file, || None).is_ok());
+        assert!(t.join().unwrap());
+        let _ = std::fs::remove_file(&file);
+        assert!(machine::wait(&file, || Some("1".into())).is_err());
     }
 
     #[test]

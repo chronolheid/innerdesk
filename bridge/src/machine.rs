@@ -60,13 +60,14 @@ fn quiet(c: &mut Command) -> &mut Command {
     c
 }
 
-/// Ждёт, пока QEMU откроет сокет.
-pub fn wait(vm: &mut Machine, path: &Path) -> Result<Socket, Box<dyn std::error::Error>> {
+/// Ждёт, пока QEMU откроет сокет. Он открывает их по очереди, а файл сокета появляется раньше, чем его начинают слушать:
+/// на занятом компьютере между первым и последним проходит заметное время. Поэтому так подключаются ко всем, а не только к первому.
+pub fn wait(path: &Path, mut over: impl FnMut() -> Option<String>) -> Result<Socket, Box<dyn std::error::Error>> {
     let from = Instant::now();
     loop {
-        if let Ok(s) = crate::connect(path) { return Ok(s); }
-        if let Some(code) = vm.over() { return Err(format!("QEMU не запустился: {code}").into()); }
-        if from.elapsed() > Duration::from_secs(20) { return Err("QEMU молчит".into()); }
+        let why = match crate::connect(path) { Ok(s) => return Ok(s), Err(e) => e };
+        if let Some(code) = over() { return Err(format!("QEMU не запустился: {code}").into()); }
+        if from.elapsed() > Duration::from_secs(60) { return Err(format!("QEMU молчит, {}: {why}", path.file_name().unwrap_or_default().display()).into()); }
         std::thread::sleep(Duration::from_millis(30));
     }
 }

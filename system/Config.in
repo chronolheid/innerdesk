@@ -1,5 +1,6 @@
 menu "InnerDesk"
 source "$BR2_EXTERNAL_INNERDESK_PATH/package/lxpanel/Config.in"
+source "$BR2_EXTERNAL_INNERDESK_PATH/package/lxpanel-gauge/Config.in"
 source "$BR2_EXTERNAL_INNERDESK_PATH/package/libwnck3/Config.in"
 source "$BR2_EXTERNAL_INNERDESK_PATH/package/keybinder3/Config.in"
 source "$BR2_EXTERNAL_INNERDESK_PATH/package/lxterminal/Config.in"

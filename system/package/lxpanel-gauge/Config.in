@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LXPANEL_GAUGE
+	bool "lxpanel-gauge"
+	depends on BR2_PACKAGE_LXPANEL
+	help
+	  Panel applet: draws a number that the host writes to a file.

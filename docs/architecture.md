@@ -48,3 +48,16 @@ The bridge lives as long as its standard input is open. Close it, or crash, and 
 ## Your own desktop
 
 `apps.tar` is unpacked to `/opt/innerdesk` and mounted read-only. `pack.ps1` builds it from layers: `guest`, `translator/guest`, then your `-Overlay`. Usually you replace `python/desk.py`, `xdg/lxpanel` and `xdg/menus`, and add commands to `bin`. No image rebuild is needed.
+
+## Numbers from the host on the panel
+
+The guest cannot see the real graphics card or the frame rate of the host program. The `gauge` plugin for lxpanel (`system/package/lxpanel-gauge`, GPL-2.0-or-later) draws any number that your guest code writes to a file. Write three lines to `$XDG_RUNTIME_DIR/gauge/<name>`: a fill from 0 to 1, the text, the tooltip. Replace the file atomically. A file older than 5 seconds shows a dash.
+
+```
+Plugin {
+    type=gauge
+    Config { File=gauge/gpu  Label=GPU  Color=#76B900  Width=76  Command=lxtask }
+}
+```
+
+In a real panel file each setting stands on its own line.

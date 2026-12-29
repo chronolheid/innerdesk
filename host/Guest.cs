@@ -96,7 +96,7 @@ public sealed class Guest : IDisposable
     {
         for (var from = _clock.Elapsed.TotalSeconds; !_stopping;)
             try { work(); if (!_stopping) Fail("машина закрылась"); return; }
-            catch (SocketException) when (!_stopping && _bridge is { HasExited: false } && _clock.Elapsed.TotalSeconds - from < 30) { Thread.Sleep(30); }
+            catch (SocketException) when (!_stopping && _bridge is { HasExited: false } && _clock.Elapsed.TotalSeconds - from < 180) { Thread.Sleep(30); }
             catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or JsonException) { if (!_stopping) Fail(_last != "" ? _last : e.Message); return; }
     }
 
