@@ -1,4 +1,4 @@
-"""Запускает настоящий opencode с моделью хозяина. Настройки: xdg/opencode/opencode.json, свои у игрока в ~/.config/opencode."""
+"""Запускает opencode (форк, см. emulator/agent) с моделью хозяина. Настройки: xdg/opencode/opencode.json, свои у игрока в ~/.config/opencode."""
 import json
 import os
 import sys
@@ -7,6 +7,8 @@ import innerdesk
 
 REAL = "/usr/bin/opencode"
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/xdg/opencode/opencode.json"
+# Имя, логотип, промпт и инструменты хозяина. Нет папки: обычный opencode.
+HOST = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/share/agent"
 
 
 def main():
@@ -26,6 +28,8 @@ def main():
         print(f"Модель не отвечает: {e}", file=sys.stderr)
     # Обновления, список моделей и новости opencode берёт из сети, а её здесь нет.
     env = {**os.environ, "OPENCODE_CONFIG_CONTENT": json.dumps(config, ensure_ascii=False), "OPENCODE_DISABLE_MODELS_FETCH": "1", "OPENCODE_DISABLE_AUTOUPDATE": "1", "COLORTERM": "truecolor"}
+    if os.path.isdir(HOST):
+        env["OPENCODE_HOST"] = HOST
     env.pop("PYTHONSAFEPATH", None)
     args = sys.argv[1:]
     if not args or args[0].startswith("-") or args[0] == "run" or os.path.isdir(args[0]):

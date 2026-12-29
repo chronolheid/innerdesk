@@ -38,6 +38,8 @@ class Boot(Gtk.Window):
         self.login, self.typed, self.sent = None, "", False
         self.tick, self.seen, self.left, self.met = 0, False, None, False
         self.kernel, self.past = self.dmesg(), []
+        if self.kernel:
+            self.bus.ask("boot.kernel", "\n".join(self.kernel)[-30000:])
         self.connect("draw", self.draw)
         self.connect("key-press-event", self.key)
         self.connect("delete-event", lambda *_: True)
@@ -132,8 +134,9 @@ class Boot(Gtk.Window):
             self.left -= 1
             if os.path.exists(DESK) and self.left > 5:
                 self.left = 5
-            if self.left <= 0:
-                Gtk.main_quit()
+            if self.left == 0:
+                self.hide()
+                self.bus.ask("boot.gone", then=lambda _: Gtk.main_quit(), fail=lambda _: Gtk.main_quit())
         elif self.job or self.login:
             self.queue_draw()
         return True

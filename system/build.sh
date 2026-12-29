@@ -20,6 +20,9 @@ cd "buildroot-$VERSION"
 # Право запуска теряется, если проект лежал на диске Windows.
 chmod +x "$HERE"/board/*.sh
 export BR2_DL_DIR="$WORK/dl" BR2_CCACHE_DIR="$WORK/ccache"
+# Агент: свой форк opencode, bun качает его части из сети сам.
+bash "$HERE/../agent/build.sh" "$WORK/agent"
+export INNERDESK_AGENT="$WORK/agent/dist"
 make BR2_EXTERNAL="$HERE" O="$WORK/out" innerdesk_defconfig
 make O="$WORK/out" -j"$(nproc)"
 cp "$WORK/out/images/bzImage" "$WORK/out/images/rootfs.squashfs" "$OUT/"

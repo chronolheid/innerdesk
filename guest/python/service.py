@@ -7,6 +7,7 @@
 import array
 import ctypes
 import fcntl
+import glob
 import grp
 import json
 import os
@@ -303,7 +304,14 @@ class Service:
             f.write(struct.pack(">H", 0xFFFF) + part(b"") + part(b"") + part(b"MIT-MAGIC-COOKIE-1") + part(cookie))
         os.chmod(auth, 0o640)
         os.chown(auth, 0, PLAYER.pw_gid)
-        self.spawn("xorg", ["Xorg", ":0", "vt1", "-nolisten", "tcp", "-nolisten", "local", "-noreset", "-auth", auth, "-logfile", "/tmp/xorg.log", "-novtswitch", "-quiet"])
+        # Мышь QEMU под именем, которому GTK верит: xdg/xorg/mouse.conf. Нет мыши: X найдёт устройства сам.
+        config = "/run/xorg"
+        os.makedirs(config, 0o755, exist_ok=True)
+        mouse = [n.split("/")[4] for n in glob.glob("/sys/class/input/event*/device/name") if "Tablet" in open(n).read()]
+        for name in ("screen.conf", "mouse.conf") if mouse else ():
+            with open(f"{os.path.dirname(HERE)}/xdg/xorg/{name}") as f, open(f"{config}/{name}", "w") as to:
+                to.write(f.read().replace("@MOUSE@", "/dev/input/" + mouse[0]))
+        self.spawn("xorg", ["Xorg", ":0", "-configdir", config, "vt1", "-nolisten", "tcp", "-nolisten", "local", "-noreset", "-auth", auth, "-logfile", "/tmp/xorg.log", "-novtswitch", "-quiet"])
         for _ in range(400):
             if os.path.exists("/tmp/.X11-unix/X0"):
                 break

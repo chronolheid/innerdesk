@@ -13,7 +13,7 @@ Not a fake terminal: a real kernel, a real LXDE desktop and real Python, booting
 | **Your program as a program of that desktop** | The *translator* leaves your picture on your own GPU and gives it a place in the guest: the wallpaper, or a window with a frame that can be moved, covered and resized. Your frame rate does not go through the emulator |
 | **Your loading screen, inside the guest** | The boot screen shows the real kernel log, then your own loading steps, and can ask for a login name |
 | **A narrow door instead of a network** | Guest scripts call only the operations you list in a JSON file. Types, lengths and rates are checked by a small Rust bridge outside the guest |
-| **A coding agent, if you have a model** | The original [opencode](https://github.com/anomalyco/opencode) runs in the terminal and uses the language model of your program through the same narrow door |
+| **A coding agent, if you have a model** | [opencode](https://github.com/anomalyco/opencode) runs in the terminal and uses the language model of your program through the same narrow door. It is a small [fork](agent/README.md): give it your name, logo, system prompt and tools |
 
 It fits hacking and programming games, in-game computers, sandboxes for scripts written by people or by an AI, teaching tools.
 

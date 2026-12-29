@@ -24,6 +24,10 @@ public sealed class GuestBoot
     /// <summary>Экран загрузки уже виден: свой можно не рисовать.</summary>
     public bool Shown { get; private set; }
     public bool Entered { get; private set; }
+    /// <summary>Экран загрузки ушёл: стол открыт и нарисован.</summary>
+    public bool Gone { get; private set; }
+    /// <summary>Журнал ядра гостя. Нужен, если загрузку вы показываете сами.</summary>
+    public Action<string[]>? Kernel { get; set; }
     /// <summary>Человек ввёл ответ на LoginForm.Ask.</summary>
     public Action<string>? Answered { get; set; }
 
@@ -36,6 +40,8 @@ public sealed class GuestBoot
             {
                 case "boot.look": guest.Answer(q.Id, new { icons = _icons, lines = _lines, head = _head, job = _job, hint = _hint, login = _login, enter = Entered }); return true;
                 case "boot.shown": Shown = true; guest.Answer(q.Id, null); return true;
+                case "boot.gone": Gone = Entered; guest.Answer(q.Id, null); return true;
+                case "boot.kernel": Kernel?.Invoke(q.Text(0).Split('\n')); guest.Answer(q.Id, null); return true;
                 case "boot.login": if (_login is { Ask: not "" }) Answered?.Invoke(q.Text(0)); guest.Answer(q.Id, null); return true;
                 default: return false;
             }

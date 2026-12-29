@@ -21,7 +21,7 @@ The mouse always goes to the guest. If the pixel under the pointer is transparen
 
 ## Loading
 
-`GuestBoot` mirrors your loading steps to the guest. The boot screen starts as soon as X is up and first shows the kernel log. `Login` asks for a line of text, `Enter` opens the desktop; the boot screen leaves when there is already something to see behind it.
+`GuestBoot` mirrors your loading steps to the guest. The boot screen starts as soon as X is up and first shows the kernel log. `Login` asks for a line of text, `Enter` opens the desktop; the boot screen leaves when there is already something to see behind it. If you show the loading yourself, skip `Put` and `Login`: set `Kernel` to get the kernel log, call `Enter` and wait for `Gone`.
 
 ## Protocol
 
@@ -35,7 +35,7 @@ Lines of JSON in UTF-8. The host connects to two Unix sockets in the `run` folde
 
 Kinds of values: `text:length`, `int`, `bool`, `chat:length` (a list of `{role, content}`), `model:length` (a chat request with tools). `needs` is how many are required, `rate` is calls per second, `burst` is how many may come in a row.
 
-Calls every guest has, answered by the library: `hello`, `boot.look`, `boot.shown`, `boot.login`, `stage.place`, `stage.focus` (`bridge/src/base.json`).
+Calls every guest has, answered by the library: `hello`, `boot.look`, `boot.shown`, `boot.login`, `boot.kernel`, `boot.gone`, `stage.place`, `stage.focus` (`bridge/src/base.json`).
 
 Programs inside do not touch the port. They talk to the service at `/run/innerdesk/host.sock` with the same lines; `local.*` calls stay inside: `local.events`, `local.tell`, `local.screen`, `local.jail`.
 
@@ -43,7 +43,7 @@ The bridge lives as long as its standard input is open. Close it, or crash, and 
 
 ## The model
 
-`model.py` listens on `127.0.0.1:8137` inside the guest and turns OpenAI chat requests into `ai.chat` calls, one at a time. While the model thinks it sends comments to keep the stream alive; when the client leaves it calls `ai.stop`. `coder.py` is the `opencode` command: it asks `ai.who`, writes the name and the context size into the settings and starts the untouched release binary.
+`model.py` listens on `127.0.0.1:8137` inside the guest and turns OpenAI chat requests into `ai.chat` calls, one at a time. While the model thinks it sends comments to keep the stream alive; when the client leaves it calls `ai.stop`. `coder.py` is the `opencode` command: it asks `ai.who`, writes the name and the context size into the settings and starts the [fork of opencode](../agent/README.md). If the overlay has `share/agent`, the fork takes the name, the system prompt and the tools from it.
 
 ## Your own desktop
 
