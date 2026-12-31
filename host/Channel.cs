@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace InnerDesk;
 
-/// <summary>Вопрос из машины. Мост уже проверил имя, виды и длину значений, но отвечает игра всё равно только тем, что игроку можно видеть.</summary>
+/// <summary>Вопрос из машины. Мост уже проверил имя, виды и длину значений, но отвечает хозяин всё равно только тем, что пользователю можно видеть.</summary>
 public sealed record Question(long Id, string Op, JsonElement[] Args)
 {
     public string Text(int i) => i < Args.Length && Args[i].ValueKind == JsonValueKind.String ? Args[i].GetString()! : "";
@@ -12,7 +12,7 @@ public sealed record Question(long Id, string Op, JsonElement[] Args)
     public bool Bool(int i) => i < Args.Length && Args[i].ValueKind == JsonValueKind.True;
 }
 
-/// <summary>Строки JSON между игрой и мостом.</summary>
+/// <summary>Строки JSON между хозяином и мостом.</summary>
 public sealed class Channel(string path) : IDisposable
 {
     private readonly ConcurrentQueue<Question> _in = [];

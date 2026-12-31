@@ -1,10 +1,10 @@
 //! Мост между программой и Linux внутри неё.
 //!
-//! Он запускает QEMU без сетевой карты и передаёт строки между двумя каналами: virtio-serial гостя и сокетом игры.
+//! Он запускает QEMU без сетевой карты и передаёт строки между двумя каналами: virtio-serial гостя и сокетом хозяина.
 //! Сам мост в сеть не ходит, файлов по просьбе гостя не читает и команд не выполняет: таких вызовов в нём нет.
 //!
 //! Ключи: --rules файл --qemu папка --image папка --data файл --run папка.
-//! Закрылся ввод (игра вышла или упала): машина сохраняет диск и выключается.
+//! Закрылся ввод (хозяин вышел или упал): машина сохраняет диск и выключается.
 
 mod machine;
 mod rules;
@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 /// Сколько байт может лежать в очереди к тому, кто не читает.
 const MAX_QUEUE: usize = 16 * 1024 * 1024;
-/// Самая длинная строка от игры: весь справочник помещается.
+/// Самая длинная строка от хозяина: весь справочник помещается.
 const MAX_REPLY: usize = 8 * 1024 * 1024;
 
 /// Сколько журнала Linux остаётся на диске.
@@ -76,7 +76,7 @@ fn lines(from: impl Read, max: usize, mut each: impl FnMut(&[u8])) {
     }
 }
 
-/// Журнал Linux на диск игрока, но не больше предела: гость не должен заполнить диск Windows. Лишнее читаем и выбрасываем.
+/// Журнал Linux на диск хозяина, но не больше предела: гость не должен заполнить диск Windows. Лишнее читаем и выбрасываем.
 fn keep(mut from: impl Read, mut to: impl Write, mut left: usize) {
     let mut b = [0u8; 4096];
     while let Ok(n) = from.read(&mut b) {
@@ -120,10 +120,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (to_guest, q) = Out::new();
     let g = guest.try_clone()?;
     to_guest.pump(q, move |b| (&g).write_all(b).is_ok());
-    let (to_game, q) = Out::new();
-    let game: Arc<Mutex<Option<Socket>>> = Arc::default();
-    let now = game.clone();
-    to_game.pump(q, move |b| { if let Some(s) = now.lock().unwrap().as_ref() { let _ = (&*s).write_all(b); } true });
+    let (to_host, q) = Out::new();
+    let host: Arc<Mutex<Option<Socket>>> = Arc::default();
+    let now = host.clone();
+    to_host.pump(q, move |b| { if let Some(s) = now.lock().unwrap().as_ref() { let _ = (&*s).write_all(b); } true });
 
     // Гость спрашивает.
     let (rules2, waiting2, back) = (rules.clone(), waiting.clone(), to_guest.clone());
@@ -138,7 +138,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     if q.op == "hello" { w.clear(); }
                     if w.len() >= MAX_WAITING { rules::Refusal { id: Some(q.id), why: "слишком много вопросов сразу".into() } }
                     else if !w.insert(q.id) { rules::Refusal { id: None, why: "номер уже занят".into() } }
-                    else { to_game.line(&json!({"id": q.id, "op": q.op, "args": q.args})); return; }
+                    else { to_host.line(&json!({"id": q.id, "op": q.op, "args": q.args})); return; }
                 }
                 Err(no) => no,
             };
@@ -153,8 +153,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let to_guest2 = to_guest.clone();
     std::thread::spawn(move || loop {
         let Ok((s, _)) = door.accept() else { return };
-        say("игра подключилась");
-        *game.lock().unwrap() = s.try_clone().ok();
+        say("хозяин подключился");
+        *host.lock().unwrap() = s.try_clone().ok();
         lines(&s, MAX_REPLY, |line| {
             let Ok(v) = serde_json::from_slice::<Value>(line) else { return };
             if let Some(id) = v.get("id").and_then(Value::as_u64) {
@@ -165,11 +165,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 to_guest.line(&json!({"event": name, "data": v.get("data").unwrap_or(&Value::Null)}));
             }
         });
-        *game.lock().unwrap() = None;
+        *host.lock().unwrap() = None;
         waiting.lock().unwrap().clear();
     });
 
-    // Ввод закрыт: игры больше нет.
+    // Ввод закрыт: хозяина больше нет.
     let (gone, end) = channel::<()>();
     std::thread::spawn(move || { let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink()); let _ = gone.send(()); });
     loop {

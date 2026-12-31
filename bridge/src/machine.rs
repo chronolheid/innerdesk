@@ -18,7 +18,7 @@ impl Machine {
         for f in ["bzImage", "rootfs.squashfs", "apps.tar"] { if !file(f).exists() { return Err(format!("нет образа {}", file(f).display()).into()); } }
         if !Path::new(data).exists() {
             let made = quiet(Command::new(tool("qemu-img")).args(["create", "-q", "-f", "qcow2", data, "8G"])).status()?;
-            if !made.success() { return Err("диск игрока не создан".into()); }
+            if !made.success() { return Err("диск гостя не создан".into()); }
         }
         let num = |k: &str, or: u64, least: u64, most: u64| config.get(k).and_then(Value::as_u64).unwrap_or(or).clamp(least, most);
         let cpu = config.get("cpu").and_then(Value::as_str).unwrap_or("max");
@@ -38,7 +38,7 @@ impl Machine {
             c.arg("-device").arg(format!("virtio-blk-pci,drive={id},disable-legacy=on"));
         }
         for d in ["virtio-gpu-pci,max_outputs=1,xres=1280,yres=720", "virtio-keyboard-pci", "virtio-tablet-pci", "virtio-rng-pci", "virtio-serial-pci,max_ports=2"] { c.args(["-device", d]); }
-        c.arg("-chardev").arg(format!("socket,id=game,path={},server=on,wait=off", sock("guest.sock"))).args(["-device", "virtserialport,chardev=game,name=innerdesk.host"]);
+        c.arg("-chardev").arg(format!("socket,id=host,path={},server=on,wait=off", sock("guest.sock"))).args(["-device", "virtserialport,chardev=host,name=innerdesk.host"]);
         c.arg("-chardev").arg(format!("socket,id=qmp,path={},server=on,wait=off", sock("qmp.sock"))).args(["-mon", "chardev=qmp,mode=control"]);
         c.arg("-chardev").arg(format!("socket,id=log,path={},server=on,wait=off", sock("serial.sock"))).args(["-serial", "chardev:log"]);
         c.arg("-vnc").arg(format!("unix:{},power-control=off,share=force-shared", sock("screen.sock")));

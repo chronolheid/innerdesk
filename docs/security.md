@@ -10,7 +10,7 @@ The user is the master of the guest, so the border is outside it. The whole gues
 | Host files | No shared folders. QEMU sees the image and one disk file |
 | Escape through QEMU | Few devices; on Windows QEMU sits in a job object: one process, no clipboard, dies with the bridge. There is no full sandbox (AppContainer) yet |
 | Untrusted scripts inside the guest | `worker.py`: own user id, own namespaces, empty `/home`, `/run`, `/tmp`, limits on memory and processes, one socket out |
-| The model is used to reach something else | `ai.chat` is rebuilt field by field: no address, key or model name can be passed. The coding agent runs as the user of the guest and can do what the user can, no more |
+| The model is used to reach something else | `ai.chat` is rebuilt field by field: no address, key or model name can be passed. An agent of yours runs as the user of the guest and can do what the user can, no more |
 | Damage to the system | The root and your programs are read-only, there is no setuid and no root password. Only the user's disk is writable |
 
 Check it from the inside: `innerdesk-probe --run check`.

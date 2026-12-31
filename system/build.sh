@@ -20,10 +20,12 @@ cd "buildroot-$VERSION"
 # Право запуска теряется, если проект лежал на диске Windows.
 chmod +x "$HERE"/board/*.sh
 export BR2_DL_DIR="$WORK/dl" BR2_CCACHE_DIR="$WORK/ccache"
-# Агент: свой форк opencode, bun качает его части из сети сам.
-bash "$HERE/../agent/build.sh" "$WORK/agent"
-export INNERDESK_AGENT="$WORK/agent/dist"
-make BR2_EXTERNAL="$HERE" O="$WORK/out" innerdesk_defconfig
+# Свои пакеты в образ: MORE=папка, обычное внешнее дерево Buildroot (external.desc, external.mk, Config.in) и image.config с настройками.
+make BR2_EXTERNAL="$HERE${MORE:+:$MORE}" O="$WORK/out" innerdesk_defconfig
+if [ -n "${MORE:-}" ]; then
+    cat "$MORE/image.config" >> "$WORK/out/.config"
+    make O="$WORK/out" olddefconfig
+fi
 make O="$WORK/out" -j"$(nproc)"
 cp "$WORK/out/images/bzImage" "$WORK/out/images/rootfs.squashfs" "$OUT/"
 # Исходники и лицензии: их обязаны получить все, кто получит образ.

@@ -39,15 +39,17 @@ Calls every guest has, answered by the library: `hello`, `boot.look`, `boot.show
 
 Programs inside do not touch the port. They talk to the service at `/run/innerdesk/host.sock` with the same lines; `local.*` calls stay inside: `local.events`, `local.tell`, `local.screen`, `local.jail`.
 
+`local.jail` starts `worker.py` on a socket you pass. The first line is `{"source": "…", "doors": ["app"]}`: each name in `doors` becomes an object of the script, and `app.hello(1)` comes back to you as `{"ask": "app.hello", "args": [1]}` for you to allow or refuse.
+
 The bridge lives as long as its standard input is open. Close it, or crash, and the guest saves its disk and powers off.
 
 ## The model
 
-`model.py` listens on `127.0.0.1:8137` inside the guest and turns OpenAI chat requests into `ai.chat` calls, one at a time. While the model thinks it sends comments to keep the stream alive; when the client leaves it calls `ai.stop`. `coder.py` is the `opencode` command: it asks `ai.who`, writes the name and the context size into the settings and starts the [fork of opencode](../agent/README.md). If the overlay has `share/agent`, the fork takes the name, the system prompt and the tools from it.
+`model.py` listens on `127.0.0.1:8137` inside the guest and turns OpenAI chat requests into `ai.chat` calls, one at a time. While the model thinks it sends comments to keep the stream alive; when the client leaves it calls `ai.stop`. If your program does not allow `ai.chat`, the address answers with an error and nothing else changes.
 
 ## Your own desktop
 
-`apps.tar` is unpacked to `/opt/innerdesk` and mounted read-only. `pack.ps1` builds it from layers: `guest`, `translator/guest`, then your `-Overlay`. Usually you replace `python/desk.py`, `xdg/lxpanel` and `xdg/menus`, and add commands to `bin`. No image rebuild is needed.
+`apps.tar` is unpacked to `/opt/innerdesk` and mounted read-only. `pack.ps1` builds it from layers: `guest`, `translator/guest`, then your `-Overlay`. Usually you replace `python/desk.py`, `xdg/lxpanel` and `xdg/menus`, and add commands to `bin`. No image rebuild is needed. Software that has to be compiled goes into the image itself: `MORE=folder ./system/build.sh`, see the README.
 
 ## Numbers from the host on the panel
 

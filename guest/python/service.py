@@ -1,6 +1,6 @@
 """Служба InnerDesk: единственная, кто держит канал к программе снаружи.
 
-Работает от root и делает четыре вещи: поднимает экран и сеанс игрока, раздаёт её вызовы программам гостя
+Работает от root и делает четыре вещи: поднимает экран и сеанс пользователя, раздаёт вызовы хозяина программам гостя
 через /run/innerdesk/host.sock, запирает чужие программы, выключает машину.
 Решает не она: каждый вызов проверяет мост снаружи, а смысл просьбы проверяет сама программа.
 """
@@ -35,7 +35,7 @@ def say(*text):
 
 
 class Peer:
-    """Один собеседник: программа на сокете или сама игра на virtio-serial."""
+    """Один собеседник: программа на сокете или сам хозяин на virtio-serial."""
 
     def __init__(self, fd, sock=None):
         self.fd, self.sock = fd, sock
@@ -48,7 +48,7 @@ class Peer:
 class Service:
     def __init__(self):
         self.poll = selectors.DefaultSelector()
-        self.game = None
+        self.host = None
         self.peers = {}
         self.asked = {}  # номер в канале -> (программа, её номер)
         self.next = 1
@@ -69,13 +69,13 @@ class Service:
                     if f.read().strip() == "innerdesk.host":
                         return "/dev/" + name
             time.sleep(0.05)
-        raise RuntimeError("канал к игре не найден")
+        raise RuntimeError("канал к хозяину не найден")
 
     def send(self, peer, message):
         data = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
         if len(peer.outbox) + len(data) > MAX_QUEUE:
             # Кто не читает, того отключаем: память общая.
-            if peer is not self.game:
+            if peer is not self.host:
                 self.drop(peer)
             return
         peer.outbox += data
@@ -88,7 +88,7 @@ class Service:
             except BlockingIOError:
                 break
             except OSError:
-                if peer is not self.game:
+                if peer is not self.host:
                     self.drop(peer)
                 return
             del peer.outbox[:n]
@@ -99,13 +99,13 @@ class Service:
             pass
 
     def ask(self, op, args, then):
-        """Вопрос игре. then: программа и её номер или своя функция."""
+        """Вопрос хозяину. then: программа и её номер или своя функция."""
         n = self.next
         self.next += 1
         self.asked[n] = then
-        self.send(self.game, {"id": n, "op": op, "args": args})
+        self.send(self.host, {"id": n, "op": op, "args": args})
 
-    def from_game(self, m):
+    def from_host(self, m):
         if "event" in m:
             self.event(m["event"], m.get("data"))
             return
@@ -150,7 +150,7 @@ class Service:
         peer.sock.close()
 
     def hear(self, peer):
-        if peer is self.game:
+        if peer is self.host:
             try:
                 data = os.read(peer.fd, 1 << 16)
             except BlockingIOError:
@@ -185,13 +185,13 @@ class Service:
                 continue
             if not isinstance(m, dict):
                 continue
-            if peer is self.game:
-                self.from_game(m)
+            if peer is self.host:
+                self.from_host(m)
             else:
                 self.from_program(peer, m)
                 if peer.fd not in self.peers:
                     return
-        if peer is not self.game and len(peer.inbox) > MAX_LINE:
+        if peer is not self.host and len(peer.inbox) > MAX_LINE:
             self.drop(peer)
 
     def from_program(self, peer, m):
@@ -232,7 +232,7 @@ class Service:
     # --- Запертые программы ---
 
     def jail(self, fd):
-        """Программа со своим номером пользователя, без экрана, без файлов игрока, без канала. Наружу ведёт только fd."""
+        """Программа со своим номером пользователя, без экрана, без файлов пользователя, без канала. Наружу ведёт только fd."""
         uid = 20000 + self.next % 40000
         self.next += 1
         pid = os.fork()
@@ -323,7 +323,7 @@ class Service:
         env = {
             "DISPLAY": ":0", "XAUTHORITY": auth, "HOME": home, "USER": "player", "LOGNAME": "player", "SHELL": "/bin/sh", "LANG": "ru_RU.UTF-8", "XDG_RUNTIME_DIR": box,
             "PATH": "/opt/innerdesk/bin:/usr/bin:/usr/sbin:/bin:/sbin", "PYTHONPATH": "/opt/innerdesk/python", "XDG_CURRENT_DESKTOP": "LXDE", "XDG_MENU_PREFIX": "lxde-",
-            "XDG_CONFIG_DIRS": f"{RUN}/xdg:/opt/innerdesk/xdg:/etc/xdg", "XDG_DATA_DIRS": "/opt/innerdesk/share:/usr/share", "NO_AT_BRIDGE": "1", "GDK_BACKEND": "x11", "LIBGL_ALWAYS_SOFTWARE": "1",
+            "XDG_CONFIG_DIRS": f"{RUN}/xdg:/opt/innerdesk/xdg:/etc/xdg", "XDG_DATA_DIRS": "/opt/innerdesk/share:/usr/share", "NO_AT_BRIDGE": "1", "GDK_BACKEND": "x11", "XCURSOR_THEME": "Adwaita", "XCURSOR_SIZE": "24", "LIBGL_ALWAYS_SOFTWARE": "1",
         }
         test = next((w.removeprefix("innerdesk.run=") for w in open("/proc/cmdline").read().split() if w.startswith("innerdesk.run=")), "")
         if test.isidentifier():
@@ -334,7 +334,7 @@ class Service:
 
     @staticmethod
     def kernel_log():
-        """Журнал ядра для экрана загрузки: самому игроку dmesg закрыт."""
+        """Журнал ядра для экрана загрузки: самому пользователю dmesg закрыт."""
         text = subprocess.run(["dmesg"], capture_output=True, text=True, errors="replace").stdout
         with open(RUN + "/dmesg", "w") as f:
             f.write(text[-60000:])
@@ -416,8 +416,8 @@ class Service:
         os.environ["TZ"] = f"<{'+' if zone >= 0 else '-'}{abs(zone) // 60:02}{abs(zone) % 60 or '':02}>{'-' if zone >= 0 else ''}{abs(zone) // 60}:{abs(zone) % 60:02}" if zone else "UTC0"
         time.tzset()
         fd = os.open(self.port(), os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
-        self.game = Peer(fd)
-        self.poll.register(fd, selectors.EVENT_READ, self.game)
+        self.host = Peer(fd)
+        self.poll.register(fd, selectors.EVENT_READ, self.host)
         if os.path.exists(DOOR):
             os.unlink(DOOR)
         door = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -428,7 +428,7 @@ class Service:
         door.setblocking(False)
         self.poll.register(door, selectors.EVENT_READ, None)
         # Пустая строка отделяет наш первый вопрос от того, что осталось в канале после падения.
-        self.game.outbox += b"\n"
+        self.host.outbox += b"\n"
 
         def met(m):
             size = m.get("ok") or {}
@@ -444,7 +444,7 @@ class Service:
                     continue
                 if mask & selectors.EVENT_WRITE:
                     self.flush(key.data)
-                if mask & selectors.EVENT_READ and (key.data is self.game or key.fd in self.peers):
+                if mask & selectors.EVENT_READ and (key.data is self.host or key.fd in self.peers):
                     self.hear(key.data)
             self.reap()
 

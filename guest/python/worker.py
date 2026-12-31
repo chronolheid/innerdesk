@@ -1,6 +1,6 @@
 """Исполняет одну программу окна или консоли внутри запертого процесса. Язык здесь настоящий CPython.
 
-Границу держит не этот файл, а процесс вокруг него: свой номер пользователя, ни файлов, ни экрана, ни канала к игре.
+Границу держит не этот файл, а процесс вокруг него: свой номер пользователя, ни файлов, ни экрана, ни канала к хозяину.
 Каждое слово отсюда перепроверяет тот, кто рисует окно (окно программы).
 """
 import builtins
@@ -102,7 +102,7 @@ class Ui:
 
 
 class Sys(types.ModuleType):
-    """sys программ игры. Чего в нём нет, берётся из настоящего sys."""
+    """sys для программ окна. Чего в нём нет, берётся из настоящего sys."""
     def rate(self, times): State.every = 1 / max(1.0, min(30.0, number(times, 10)))
     def time(self): return State.now
     def clock(self): return time.strftime("%H:%M")
@@ -157,8 +157,7 @@ def show(*values, sep=" ", end="\n", color="", file=None, flush=False):
         State.rows.append([r[:400], str(color)])
 
 
-space = {"__name__": "__main__", "__builtins__": builtins, "print": show, "ui": Ui(), "sys": Sys("sys"), "con": Con(), "store": Store(),
-         "game": Remote("game"), "mail": Remote("mail"), "chat": Remote("chat"), "system": Remote("system"), "fleet": Remote("fleet")}
+space = {"__name__": "__main__", "__builtins__": builtins, "print": show, "ui": Ui(), "sys": Sys("sys"), "con": Con(), "store": Store()}
 
 
 def why(e):
@@ -177,6 +176,8 @@ while True:
             setattr(State, k, m[k])
     try:
         if "source" in m:
+            # Какие двери есть у программы, решает окно: на каждый вызов отвечает оно же.
+            space.update({name: Remote(name) for name in m.get("doors", ())})
             exec(compile(m["source"], "программа", "exec"), space)
         else:
             if m.get("line") is not None and callable(space.get("command")):

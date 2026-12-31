@@ -7,12 +7,12 @@ using System.Text;
 namespace InnerDesk;
 
 /// <summary>
-/// Экран, клавиатура и мышь виртуальной машины по протоколу RFB (VNC) через сокет в папке игрока, без сети.
+/// Экран, клавиатура и мышь виртуальной машины по протоколу RFB (VNC) через сокет в папке хозяина, без сети.
 /// Точки складывает в чужой буфер: Resized просит его, Painted говорит, что изменилось.
 /// </summary>
 public sealed class Screen(string path, uint key) : IDisposable
 {
-    private const int Raw = 0, Size = -223, FullSize = -308, Scancodes = -258;
+    private const int Raw = 0, Size = -223, FullSize = -308, Scancodes = -258, Pointer = -239, SoftPointer = -314;
     private Socket? _socket;
     private NetworkStream? _stream;
     private readonly Lock _write = new();
@@ -24,6 +24,10 @@ public sealed class Screen(string path, uint key) : IDisposable
     public interface ISurface { Lock Gate { get; } Span<uint> Pixels { get; } int Stride { get; } int Height { get; } void Touch(int x, int y, int w, int h); }
     /// <summary>Машина сменила размер экрана. Вызывается из потока экрана.</summary>
     public event Action<int, int>? Resized;
+    /// <summary>Форма указателя мыши: гость сам его не рисует, это дело окна. Точки RGBA, X и Y: какая из них указывает.</summary>
+    public sealed record Pointing(int W, int H, int X, int Y, byte[] Rgba);
+    /// <summary>Какой указатель просит гость сейчас: стрелка, рука, стрелки у края окна. null: ещё не сказал.</summary>
+    public Pointing? Hand { get; private set; }
     public Func<ISurface?> Surface { get; set; } = () => null;
     public (int W, int H) Now => (_w, _h);
     /// <summary>Сколько прямоугольников пришло: по нему видно, что экран живёт.</summary>
@@ -58,7 +62,7 @@ public sealed class Screen(string path, uint key) : IDisposable
         Read(s, I32(s));
         // 32 бита, B8G8R8X8: так точки лежат в самой машине, пересчитывать их ей не нужно.
         Send([0, 0, 0, 0, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0]);
-        int[] can = [Raw, FullSize, Size, Scancodes];
+        int[] can = [Raw, SoftPointer, Pointer, FullSize, Size, Scancodes];
         var b = new byte[4 + can.Length * 4];
         b[0] = 2; b[3] = (byte)can.Length;
         for (var i = 0; i < can.Length; i++) BinaryPrimitives.WriteInt32BigEndian(b.AsSpan(4 + i * 4), can[i]);
@@ -96,6 +100,14 @@ public sealed class Screen(string path, uint key) : IDisposable
         {
             case Raw: Paint(s, x, y, w, h); return false;
             case Scancodes: _canScan = true; return false;
+            // Указатель с прозрачностью: своё сжатие внутри, просим только несжатый.
+            case SoftPointer:
+                if (I32(s) is var inside and not Raw) throw new IOException($"непонятный указатель экрана: {inside}");
+                if (Small(w, h)) Hand = new(w, h, x, y, Soft(Read(s, w * h * 4)));
+                return false;
+            case Pointer:
+                if (Small(w, h)) { var dots = Read(s, w * h * 4); Hand = new(w, h, x, y, Hard(dots, Read(s, (w + 7) / 8 * h), w)); }
+                return false;
             case Size or FullSize:
                 if (kind == FullSize) { var n = s.ReadByte(); Read(s, 3); for (var i = 0; i < n; i++) { var one = Read(s, 16); if (i == 0) _layoutId = BinaryPrimitives.ReadInt32BigEndian(one); } _canSize = true; }
                 // y != 0: отказ в просьбе о размере.
@@ -105,6 +117,32 @@ public sealed class Screen(string path, uint key) : IDisposable
                 return true;
             default: throw new IOException($"непонятный прямоугольник экрана: {kind}");
         }
+    }
+
+    /// <summary>Пустой указатель пропускаем: прежняя форма лучше, чем никакой.</summary>
+    private static bool Small(int w, int h) => w > 512 || h > 512 ? throw new IOException($"указатель экрана слишком велик: {w}x{h}") : w > 0 && h > 0;
+
+    /// <summary>BGRA, где цвет уже умножен на прозрачность, в обычные RGBA.</summary>
+    public static byte[] Soft(byte[] p)
+    {
+        for (var i = 0; i < p.Length; i += 4)
+        {
+            var (b, g, r, a) = (p[i], p[i + 1], p[i + 2], p[i + 3]);
+            byte Full(byte c) => a == 0 ? (byte)0 : (byte)Math.Min(255, (c * 255 + a / 2) / a);
+            (p[i], p[i + 1], p[i + 2]) = (Full(r), Full(g), Full(b));
+        }
+        return p;
+    }
+
+    /// <summary>BGRX и маска по биту на точку в RGBA.</summary>
+    public static byte[] Hard(byte[] p, byte[] mask, int w)
+    {
+        for (int i = 0, row = (w + 7) / 8; i < p.Length / 4; i++)
+        {
+            var on = (mask[i / w * row + i % w / 8] & 0x80 >> i % w % 8) != 0;
+            (p[i * 4], p[i * 4 + 2], p[i * 4 + 3]) = (p[i * 4 + 2], p[i * 4], on ? (byte)255 : (byte)0);
+        }
+        return p;
     }
 
     private void Paint(Stream s, int x, int y, int w, int h)

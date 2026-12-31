@@ -1,6 +1,6 @@
 """Шлюз к модели хозяина: обычный адрес OpenAI внутри гостя, http://127.0.0.1:8137/v1.
 
-Любая программа, которая умеет OpenAI, работает с ним без правок: opencode, скрипты. Сети у гостя нет, петля lo живёт
+Любая программа, которая умеет OpenAI, работает с ним без правок: агенты для кода, скрипты. Сети у гостя нет, петля lo живёт
 только внутри него. Запрос идёт строкой через службу и мост в вызов ai.chat, а какой модели его отдать, решает хозяин.
 """
 import http.server
@@ -87,8 +87,8 @@ class Door(http.server.BaseHTTPRequestHandler):
             ask = plain(q)
         except (ValueError, AttributeError, TypeError):
             return self.refuse(400, "это не запрос OpenAI")
-        stream, got, tag = bool(q.get("stream")), queue.Queue(), next(_tag)
-        threading.Thread(target=self.think, args=(ask, tag, got), daemon=True).start()
+        stream, got, tag, left = bool(q.get("stream")), queue.Queue(), next(_tag), threading.Event()
+        threading.Thread(target=self.think, args=(ask, tag, got, left), daemon=True).start()
         head = {"id": f"chat-{tag}", "created": int(time.time()), "model": NAME}
         if stream:
             self.send_response(200)
@@ -103,6 +103,7 @@ class Door(http.server.BaseHTTPRequestHandler):
                 break
             except queue.Empty:
                 if self.gone():
+                    left.set()
                     return self.stop(tag)
                 if stream and time.monotonic() - beat > 5:
                     beat = time.monotonic()
@@ -127,10 +128,14 @@ class Door(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b"data: " + json.dumps(body, ensure_ascii=False).encode() + b"\n\n")
 
     @staticmethod
-    def think(ask, tag, got):
+    def think(ask, tag, got, left):
         try:
-            with _one, Link(timeout=1800) as link:
-                got.put(link.call("ai.chat", ask, tag) or Error("хозяин не ответил"))
+            with _one:
+                # Пока ждали своей очереди, вопрос отменили: модель им не занимаем.
+                if left.is_set():
+                    return
+                with Link(timeout=1800) as link:
+                    got.put(link.call("ai.chat", ask, tag) or Error("хозяин не ответил"))
         except Error as e:
             got.put(e)
 

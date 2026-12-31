@@ -26,7 +26,7 @@ var run = new Headless(guest, size[0], size[1]) { Own = (word, rest) =>
 } };
 boot.Put([("ok", "Probe: line one"), ("warn", "Probe: line two"), ("", "Probe: line three")], [[new("Welcome to", "InnerDesk")]], "Probe is waiting", "");
 boot.Answered = name => { Console.WriteLine($"{run.Seconds:0.0} с: вошёл {name}"); boot.Enter(); };
-if (args.Contains("--login")) boot.Login(new("Как тебя зовут?", "login")); else boot.Enter();
+if (args.Contains("--login")) boot.Login(new("What is your name?", "login")); else boot.Enter();
 if (!run.Start()) { Console.WriteLine("гость не поздоровался: " + guest.Why); guest.Stop(); return 1; }
 Console.WriteLine($"{run.Seconds:0.0} с: служба на связи");
 run.Do(Arg("--do") ?? "wait 5");

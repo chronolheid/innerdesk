@@ -1,27 +1,43 @@
 # InnerDesk
 
-**A real Linux desktop inside your game or app.**
-Not a fake terminal: a real kernel, a real LXDE desktop and real Python, booting in seconds inside your own window. Your program shows up in it as the wallpaper or as an ordinary window.
+**A sealed Linux computer inside your game or app.**
+A real kernel, a real LXDE desktop and real Python boot in a few seconds inside your own window. Players and scripts may do anything they like in there: no network, no files of the host, only the calls you allow.
+
+![A Windows program is the wallpaper of a Linux desktop](docs/images/background.png)
+
+*The balls are drawn by an ordinary Windows program on its own GPU. Everything above them is Linux: a terminal, a file manager, a clock written in Python. `hello.py` calls the Windows program through the bridge.*
 
 [Русский](README.ru.md) · [How it works](docs/architecture.md) · [Security](docs/security.md) · MIT
+
+## What it is for
+
+- **Games about hacking and programming**: the computer in the game is a computer.
+- **In-game terminals and desktops** where the player writes scripts that act on your world.
+- **A micro-sandbox** for code written by people or by an AI: it runs in a guest that has nowhere to go.
+- **Teaching tools** that need Linux on a Windows machine without installing Linux.
 
 ## What you get
 
 | | |
 | --- | --- |
-| **A desktop for your players or users** | Linux 6.18, openbox, lxpanel, pcmanfm, a terminal, a text editor, Python 3 with GTK. No way out to the network, no package manager, no drivers it does not need. The system image is about 190 MB, 125 MB of it is opencode |
-| **Your program as a program of that desktop** | The *translator* leaves your picture on your own GPU and gives it a place in the guest: the wallpaper, or a window with a frame that can be moved, covered and resized. Your frame rate does not go through the emulator |
+| **A desktop for your players or users** | Linux 6.18, openbox, lxpanel, pcmanfm, a terminal, a text editor, Python 3 with GTK. No package manager, no drivers it does not need |
+| **Your program as a program of that desktop** | The *translator* leaves your picture on your own GPU and gives it a place in the guest: the wallpaper, or a window that can be moved, covered and resized. Your frame rate does not go through the emulator |
 | **Your loading screen, inside the guest** | The boot screen shows the real kernel log, then your own loading steps, and can ask for a login name |
 | **A narrow door instead of a network** | Guest scripts call only the operations you list in a JSON file. Types, lengths and rates are checked by a small Rust bridge outside the guest |
-| **A coding agent, if you have a model** | [opencode](https://github.com/anomalyco/opencode) runs in the terminal and uses the language model of your program through the same narrow door. It is a small [fork](agent/README.md): give it your name, logo, system prompt and tools |
+| **A language model, if you have one** | Programs of the guest see an ordinary OpenAI address, the requests go to your program through the same door |
 
-It fits hacking and programming games, in-game computers, sandboxes for scripts written by people or by an AI, teaching tools.
+| Your program in a window | The boot screen |
+| --- | --- |
+| ![The same program as a window among others](docs/images/window.png) | ![Kernel log, loading steps and a login](docs/images/boot.png) |
 
 ## Try it
 
 You need Windows 10/11 with *Windows Hypervisor Platform* turned on, or Linux with KVM; [QEMU](https://www.qemu.org/download/), .NET 10 and Rust.
 
 ```
+git clone https://github.com/chronolheid/innerdesk.git
+cd innerdesk
+
 # 1. The system image. Needs any Linux or WSL, 40 GB and about an hour, once.
 ./system/build.sh                     # -> out/bzImage, out/rootfs.squashfs
 
@@ -71,7 +87,7 @@ for e in innerdesk.events("tick"):
 
 ### A model for the guest
 
-Allow two calls and answer them, and every program of the guest gets an OpenAI-compatible address, `http://127.0.0.1:8137/v1`. The `opencode` command is already set up for it.
+Allow these calls and answer them, and every program of the guest gets an OpenAI-compatible address, `http://127.0.0.1:8137/v1`. No agent is included: put your own into the image.
 
 ```json
 "ai.who":  {},
@@ -85,7 +101,10 @@ Allow two calls and answer them, and every program of the guest gets an OpenAI-c
 
 The address and the key of the model never reach the guest. The answer comes whole, not word by word.
 
-Your own desktop, icons and menu are plain files that `pack.ps1 -Overlay yourfolder` lays over `guest/`.
+### Your own desktop and packages
+
+- Desktop, icons, menu and guest programs are plain files that `pack.ps1 -Overlay yourfolder` lays over `guest/`. The image is not rebuilt.
+- More software in the image: `MORE=/path/to/folder ./system/build.sh`. The folder is an ordinary [external tree of Buildroot](https://buildroot.org/downloads/manual/manual.html#outside-br-custom) (`external.desc`, `external.mk`, `Config.in`, `package/`) plus `image.config` with the options to add.
 
 The library is C# without dependencies. Any other language can use the bridge directly: it is one process and two local sockets, see [the protocol](docs/architecture.md#protocol).
 

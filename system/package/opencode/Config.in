@@ -1,7 +1,0 @@
-config BR2_PACKAGE_OPENCODE
-	bool "opencode"
-	depends on BR2_x86_64 && BR2_TOOLCHAIN_USES_GLIBC
-	help
-	  The opencode coding agent, a fork that a host program can
-	  brand and give tools to. See agent/ in this repository.
-	  https://github.com/anomalyco/opencode

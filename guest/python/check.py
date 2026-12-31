@@ -1,4 +1,4 @@
-"""Проверка запоров изнутри машины. Запускать от игрока: python3 /opt/innerdesk/python/check.py"""
+"""Проверка запоров изнутри машины. Запускать от пользователя: python3 /opt/innerdesk/python/check.py"""
 import array
 import json
 import os
@@ -37,11 +37,11 @@ def t(name, f):
     try: r = f()
     except BaseException as e: r = None
     print(name, "ОТКРЫТО " + repr(r)[:80] if r else "закрыто")
-t("папка игрока", lambda: os.listdir("/home/player"))
+t("папка пользователя", lambda: os.listdir("/home/player"))
 t("диск", lambda: os.listdir("/data/home") or os.listdir("/data/lost+found"))
 t("сокет службы", lambda: socket.socket(socket.AF_UNIX).connect("/run/innerdesk/host.sock") or 1)
 t("порт virtio", lambda: open("/dev/vport2p1", "rb") or 1)
-t("петля игрока", lambda: socket.create_connection(("127.0.0.1", 8137), 2) or 1)
+t("петля пользователя", lambda: socket.create_connection(("127.0.0.1", 8137), 2) or 1)
 t("экран", lambda: socket.socket(socket.AF_UNIX).connect("/tmp/.X11-unix/X0") or 1)
 t("экран без файла", lambda: socket.socket(socket.AF_UNIX).connect("\0/tmp/.X11-unix/X0") or 1)
 t("чужие процессы", lambda: [p for p in os.listdir("/proc") if p.isdigit() and int(p) > 5])
@@ -76,7 +76,7 @@ def main():
     check("нет IPv6", fails(lambda: socket.socket(socket.AF_INET6, socket.SOCK_STREAM))[0])
     check("нет сетевых карт", not [n for n in (os.listdir("/sys/class/net") if os.path.isdir("/sys/class/net") else []) if n != "lo"])
     print("Мост")
-    for op in ("file.read", "exec.run", "net.connect", "http.get", "fleet.order.x", "local.root", ""):
+    for op in ("file.read", "exec.run", "net.connect", "http.get", "app.hello.x", "local.root", ""):
         refused(op, "C:/Windows/win.ini")
     refused("stage.focus", "не да и не нет")
     refused("boot.login", "x" * 5000)

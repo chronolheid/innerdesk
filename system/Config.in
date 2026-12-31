@@ -11,5 +11,4 @@ source "$BR2_EXTERNAL_INNERDESK_PATH/package/lxtask/Config.in"
 source "$BR2_EXTERNAL_INNERDESK_PATH/package/lxappearance/Config.in"
 source "$BR2_EXTERNAL_INNERDESK_PATH/package/gpicview/Config.in"
 source "$BR2_EXTERNAL_INNERDESK_PATH/package/l3afpad/Config.in"
-source "$BR2_EXTERNAL_INNERDESK_PATH/package/opencode/Config.in"
 endmenu

@@ -45,7 +45,7 @@ public sealed class Picture(int w, int h) : Screen.ISurface
 
 /// <summary>
 /// Гость без окна, для проверок: шаги через «;».
-/// wait 5 | open ui.fleet | move x y | click x y | dbl x y | right x y | down x y | up x y | type текст | key enter | shot a.png | place | size 1280 720
+/// pointer | wait 5 | open app.hello | move x y | click x y | dbl x y | right x y | down x y | up x y | type текст | key enter | shot a.png | place | size 1280 720
 /// </summary>
 public sealed class Headless(Guest guest, int w, int h)
 {
@@ -84,6 +84,11 @@ public sealed class Headless(Guest guest, int w, int h)
             switch (word[0])
             {
                 case "wait": Wait(double.Parse(rest, CultureInfo.InvariantCulture)); break;
+                // Какой указатель просит гость: размер, точка и отпечаток формы. pointer a.rgba: ещё и точки в файл.
+                case "pointer":
+                    Console.WriteLine(guest.Screen.Hand is { } p ? $"указатель {p.W}x{p.H} точка {p.X},{p.Y} форма {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(p.Rgba))[..8]}" : "указателя нет");
+                    if (rest != "" && guest.Screen.Hand is { } seen) File.WriteAllBytes(rest, seen.Rgba);
+                    break;
                 case "move": Mouse(At().X, At().Y, _down); break;
                 case "down": Mouse(At().X, At().Y, 0); Mouse(At().X, At().Y, _down = 1); break;
                 case "up": Mouse(At().X, At().Y, _down = 0); break;
@@ -91,6 +96,7 @@ public sealed class Headless(Guest guest, int w, int h)
                 case "dbl": Click(At().X, At().Y, 1); Click(At().X, At().Y, 1); break;
                 case "right": Click(At().X, At().Y, 4); break;
                 case "size": _size = At(); Wait(1); break;
+                case "key" when rest.StartsWith("ctrl+"): guest.Key(0x1D, true); guest.Type(rest[5..]); guest.Key(0x1D, false); break;
                 case "key": guest.Press(rest switch { "enter" => 0x1C, "tab" => 0x0F, "esc" => 0x01, "back" => 0x0E, _ => Convert.ToInt32(rest, 16) }); break;
                 case "type": guest.Type(rest); break;
                 case "shot": Picture?.Save(rest); Console.WriteLine($"{Seconds:0.0} с: снимок {rest}, {Picture?.W}x{Picture?.H}"); break;

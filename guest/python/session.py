@@ -20,14 +20,12 @@ PARTS = {
     "panel": ["lxpanel", "--profile", "innerdesk"],
     "model": ["python3", HERE + "/model.py"],
 }
-if not os.path.exists("/usr/bin/opencode"):
-    del PARTS["model"]
 
 
 def ready():
     for d in ("programs", "notes", "scripts", ".config/gtk-3.0", ".config/lxpanel/innerdesk/panels", "Templates", "Desktop", ".config/libfm", ".config/lxterminal", ".local/share/applications", ".cache"):
         os.makedirs(f"{HOME}/{d}", exist_ok=True)
-    # Настройки программ LXDE игрок меняет сам, поэтому кладём их один раз.
+    # Настройки программ LXDE пользователь меняет сам, поэтому кладём их один раз.
     for name in ("gtk-3.0/settings.ini", "lxterminal/lxterminal.conf", "libfm/libfm.conf", "mimeapps.list"):
         if not os.path.exists(f"{HOME}/.config/{name}"):
             shutil.copy(f"{XDG}/{name}", f"{HOME}/.config/{name}")

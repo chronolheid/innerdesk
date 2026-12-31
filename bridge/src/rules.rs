@@ -1,4 +1,4 @@
-//! Что гостю можно. Всё, чего нет в списке, отклоняется здесь и до игры не доходит.
+//! Что гостю можно. Всё, чего нет в списке, отклоняется здесь и до хозяина не доходит.
 
 use serde_json::{Map, Value};
 use std::collections::HashMap;
@@ -35,7 +35,7 @@ impl Kind {
         }
     }
 
-    /// Возвращает то, что пойдёт в игру: значение собрано заново, лишних полей в нём нет.
+    /// Возвращает то, что пойдёт хозяину: значение собрано заново, лишних полей в нём нет.
     fn check(&self, v: &Value) -> Result<Value, &'static str> {
         match (self, v) {
             (Kind::Text(max), Value::String(s)) => {
@@ -149,7 +149,7 @@ impl Rules {
         Ok(Rules { ops, events })
     }
 
-    /// Строка от гостя. Гость считается враждебным: внутри машины игрок может всё.
+    /// Строка от гостя. Гость считается враждебным: внутри машины пользователь может всё.
     pub fn question(&mut self, line: &[u8], now: Instant) -> Result<Question, Refusal> {
         let v: Value = serde_json::from_slice(line).map_err(|_| Refusal { id: None, why: "это не JSON".into() })?;
         let id = v.get("id").and_then(Value::as_u64);
@@ -167,7 +167,7 @@ impl Rules {
         Ok(Question { id: number, op: op.into(), args })
     }
 
-    /// Событие от игры: гостю уходят только названные в списке.
+    /// Событие от хозяина: гостю уходят только названные в списке.
     pub fn event(&self, name: &str) -> bool { self.events.iter().any(|e| e == name) }
 }
 
@@ -179,7 +179,7 @@ mod tests {
 
     fn rules() -> Rules {
         Rules::read(&json!({"ops": {
-            "game.ships": {}, "fleet.order": {"args": ["text:20", "bool", "int"], "needs": 1, "rate": 1, "burst": 2}, "ai.ask": {"args": ["chat:30"], "needs": 1},
+            "app.list": {}, "app.order": {"args": ["text:20", "bool", "int"], "needs": 1, "rate": 1, "burst": 2}, "ai.ask": {"args": ["chat:30"], "needs": 1},
         }, "events": ["chat"]})).unwrap()
     }
     fn ask(r: &mut Rules, s: &str) -> Result<Question, String> { r.question(s.as_bytes(), Instant::now()).map_err(|e| e.why) }
@@ -193,45 +193,45 @@ mod tests {
 
     #[test]
     fn known_call_passes() {
-        assert_eq!(ask(&mut rules(), r#"{"id":7,"op":"game.ships"}"#).unwrap(), Question { id: 7, op: "game.ships".into(), args: vec![] });
+        assert_eq!(ask(&mut rules(), r#"{"id":7,"op":"app.list"}"#).unwrap(), Question { id: 7, op: "app.list".into(), args: vec![] });
     }
 
     #[test]
     fn dangerous_calls_do_not_exist() {
-        for op in ["file.read", "exec", "net.connect", "os.system", "game.ships ", "GAME.SHIPS", "", "__proto__"] {
+        for op in ["file.read", "exec", "net.connect", "os.system", "app.list ", "APP.LIST", "", "__proto__"] {
             assert_eq!(ask(&mut rules(), &json!({"id": 1, "op": op}).to_string()).unwrap_err(), "такого вызова нет", "{op}");
         }
     }
 
     #[test]
     fn garbage_is_refused() {
-        for s in ["", "[]", "null", "{", "{\"id\":-1,\"op\":\"game.ships\"}", "{\"id\":1}", "{\"id\":1,\"op\":5}", "{\"id\":1,\"op\":\"game.ships\",\"args\":{}}", "\u{0}\u{1}"] {
+        for s in ["", "[]", "null", "{", "{\"id\":-1,\"op\":\"app.list\"}", "{\"id\":1}", "{\"id\":1,\"op\":5}", "{\"id\":1,\"op\":\"app.list\",\"args\":{}}", "\u{0}\u{1}"] {
             assert!(ask(&mut rules(), s).is_err(), "{s}");
         }
     }
 
     #[test]
     fn deep_nesting_does_not_crash() {
-        let s = format!("{{\"id\":1,\"op\":\"game.ships\",\"args\":{}{}}}", "[".repeat(100_000), "]".repeat(100_000));
+        let s = format!("{{\"id\":1,\"op\":\"app.list\",\"args\":{}{}}}", "[".repeat(100_000), "]".repeat(100_000));
         assert!(ask(&mut rules(), &s).is_err());
     }
 
     #[test]
     fn arguments_are_checked() {
         let mut r = rules();
-        assert!(ask(&mut r, r#"{"id":1,"op":"fleet.order"}"#).is_err());
-        assert!(ask(&mut r, r#"{"id":1,"op":"fleet.order","args":[5]}"#).is_err());
-        assert!(ask(&mut r, r#"{"id":1,"op":"fleet.order","args":["a",true,1.5]}"#).is_err());
-        assert!(ask(&mut r, r#"{"id":1,"op":"fleet.order","args":["a",true,1,2]}"#).is_err());
-        assert!(ask(&mut r, &json!({"id": 1, "op": "fleet.order", "args": ["я".repeat(21)]}).to_string()).is_err());
+        assert!(ask(&mut r, r#"{"id":1,"op":"app.order"}"#).is_err());
+        assert!(ask(&mut r, r#"{"id":1,"op":"app.order","args":[5]}"#).is_err());
+        assert!(ask(&mut r, r#"{"id":1,"op":"app.order","args":["a",true,1.5]}"#).is_err());
+        assert!(ask(&mut r, r#"{"id":1,"op":"app.order","args":["a",true,1,2]}"#).is_err());
+        assert!(ask(&mut r, &json!({"id": 1, "op": "app.order", "args": ["я".repeat(21)]}).to_string()).is_err());
         // Отказы частоту не тратят: настоящий приказ проходит.
-        assert_eq!(ask(&mut r, &json!({"id": 1, "op": "fleet.order", "args": ["ле\u{202E}ти\u{0}"]}).to_string()).unwrap().args, vec![json!("лети")]);
+        assert_eq!(ask(&mut r, &json!({"id": 1, "op": "app.order", "args": ["ле\u{202E}ти\u{0}"]}).to_string()).unwrap().args, vec![json!("лети")]);
     }
 
     #[test]
     fn orders_are_limited_in_time() {
         let mut r = rules();
-        let s = br#"{"id":1,"op":"fleet.order","args":["x"]}"#;
+        let s = br#"{"id":1,"op":"app.order","args":["x"]}"#;
         let t = Instant::now();
         assert!(r.question(s, t).is_ok());
         assert!(r.question(s, t).is_ok());
